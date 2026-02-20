@@ -1,0 +1,1673 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KSP SARL - Version Notifications Corrigée</title>
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+    
+    <style>
+        body {
+            font-family: -apple-system, sans-serif;
+            background: #0a0f1e;
+            color: #f1f5f9;
+            margin: 0;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: #111827;
+            border: 1px solid #1e3a5f;
+            border-radius: 16px;
+            padding: 30px;
+        }
+        
+        h1, h2, h3 {
+            color: #f59e0b;
+            margin-bottom: 20px;
+        }
+        
+        .login-section {
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #0a0f1e;
+            border-radius: 8px;
+        }
+        
+        .form-group {
+            margin: 15px 0;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+        
+        input, select, textarea, button {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #1e3a5f;
+            border-radius: 8px;
+            background: #0a0f1e;
+            color: #f1f5f9;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+        
+        button {
+            background: #f59e0b;
+            color: #0a0f1e;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            margin: 10px 0;
+        }
+        
+        button:hover {
+            background: #fcd34d;
+        }
+        
+        button.secondary {
+            background: #374151;
+            color: #f1f5f9;
+        }
+        
+        .demo-account {
+            background: rgba(245, 158, 11, 0.1);
+            border: 1px solid rgba(245, 158, 11, 0.3);
+            border-radius: 8px;
+            padding: 15px;
+            margin: 10px 0;
+            cursor: pointer;
+            text-align: center;
+        }
+        
+        .demo-account:hover {
+            background: rgba(245, 158, 11, 0.2);
+        }
+        
+        .app-section {
+            display: none;
+        }
+        
+        .app-section.show {
+            display: block;
+        }
+        
+        .sync-indicator {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(17, 24, 39, 0.95);
+            border: 1px solid #1e3a5f;
+            border-radius: 25px;
+            padding: 8px 16px;
+            font-size: 12px;
+            font-weight: 600;
+            z-index: 2000;
+        }
+        
+        .sync-indicator.online { color: #10b981; border-color: #10b981; }
+        .sync-indicator.offline { color: #ef4444; border-color: #ef4444; }
+        
+        .debug {
+            margin: 20px 0;
+            padding: 15px;
+            background: #0a0f1e;
+            border-radius: 8px;
+            font-size: 12px;
+            color: #94a3b8;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        
+        .stat-card {
+            background: #0a0f1e;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-2px);
+        }
+        
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #f59e0b;
+        }
+        
+        .stat-label {
+            color: #94a3b8;
+            font-size: 12px;
+        }
+        
+        /* NOTIFICATIONS */
+        .notification-badge {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            background: #ef4444;
+            color: white;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            font-size: 11px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #0a0f1e;
+            animation: pulse 2s infinite;
+        }
+        
+        .notification-badge.zero {
+            display: none;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+        
+        .notification-panel {
+            position: absolute;
+            top: 120%;
+            right: 0;
+            width: 350px;
+            max-height: 400px;
+            background: #111827;
+            border: 1px solid #1e3a5f;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            z-index: 1000;
+            display: none;
+            overflow: hidden;
+        }
+        
+        .notification-panel.show {
+            display: block;
+            animation: slideDown 0.3s ease-out;
+        }
+        
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .notification-list {
+            max-height: 250px;
+            overflow-y: auto;
+            padding: 10px;
+        }
+        
+        .notification-item {
+            padding: 12px;
+            margin-bottom: 8px;
+            background: #1a1f2e;
+            border-radius: 8px;
+            border-left: 4px solid #ef4444;
+        }
+        
+        .notification-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        
+        .notification-action {
+            padding: 4px 12px;
+            font-size: 11px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            background: #f59e0b;
+            color: #0a0f1e;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: #0a0f1e;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        
+        th, td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #1e3a5f;
+        }
+        
+        th {
+            background: #111827;
+            font-weight: 600;
+        }
+        
+        .header-with-notifications {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+        
+        .notification-btn-container {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+    </style>
+</head>
+<body>
+    <div class="sync-indicator" id="syncIndicator">
+        <span id="syncStatus">Test Firebase...</span>
+    </div>
+
+    <div class="container">
+        <h1>🍺 KSP SARL - Business Pro avec Notifications</h1>
+        
+        <!-- SECTION CONNEXION (LOGIQUE EXACTE QUI MARCHE) -->
+        <div class="login-section" id="loginSection">
+            <h2>🔐 Connexion</h2>
+            
+            <div class="form-group">
+                <label>Nom d'utilisateur :</label>
+                <input type="text" id="username" placeholder="Nom d'utilisateur">
+            </div>
+            
+            <div class="form-group">
+                <label>Mot de passe :</label>
+                <input type="password" id="password" placeholder="Mot de passe">
+            </div>
+            
+            <button onclick="login()">🔐 Se connecter</button>
+            
+            <div class="demo-account" onclick="quickLogin('admin', 'admin123')">
+                <strong>👤 Admin</strong> - admin / admin123
+            </div>
+            
+            <div class="demo-account" onclick="quickLogin('gestionnaire', 'gest123')">
+                <strong>👩‍💼 Gestionnaire</strong> - gestionnaire / gest123
+            </div>
+            
+            <div class="demo-account" onclick="quickLogin('operateur', 'oper123')">
+                <strong>👨‍💻 Opérateur</strong> - operateur / oper123
+            </div>
+            
+            <div class="debug" id="debugInfo">
+                🔍 Debug: Initialisation...
+            </div>
+        </div>
+        
+        <!-- SECTION APPLICATION -->
+        <div class="app-section" id="appSection">
+            <div class="header-with-notifications">
+                <h2>🎉 Connecté : <span id="userName">-</span> (<span id="userRole">-</span>)</h2>
+                
+                <div class="notification-btn-container">
+                    <!-- NOTIFICATIONS -->
+                    <div style="position: relative;">
+                        <button onclick="toggleNotifications()" style="width: auto; padding: 10px; position: relative;">
+                            🔔 Alertes
+                            <span id="notificationBadge" class="notification-badge zero">0</span>
+                        </button>
+                        
+                        <div id="notificationPanel" class="notification-panel">
+                            <div style="padding: 15px; border-bottom: 1px solid #1e3a5f;">
+                                <h4 style="margin: 0;">🔔 Centre d'Alertes Stock</h4>
+                            </div>
+                            <div id="notificationList" class="notification-list">
+                                <!-- Notifications -->
+                            </div>
+                            <div style="padding: 10px; border-top: 1px solid #1e3a5f;">
+                                <button onclick="clearAllNotifications()" style="width: 100%; font-size: 12px;">Tout marquer lu</button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <button onclick="logout()" style="width: auto; padding: 8px 16px;">🚪 Déconnexion</button>
+                </div>
+            </div>
+            
+            <!-- STATISTIQUES AVEC ALERTES -->
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-value" id="totalVentes">0 F</div>
+                    <div class="stat-label">Total Ventes</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="totalAchats">0 F</div>
+                    <div class="stat-label">Total Achats</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="nombreTransactions">0</div>
+                    <div class="stat-label">Transactions</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="margeBrute">0 F</div>
+                    <div class="stat-label">Marge Brute</div>
+                </div>
+                <div class="stat-card" style="border: 2px solid #f59e0b;">
+                    <div class="stat-value" id="alertesStock" style="color: #ef4444;">0</div>
+                    <div class="stat-label">🔔 Alertes Stock</div>
+                </div>
+            </div>
+
+            <!-- NAVIGATION MODULES -->
+            <h3>📂 Modules Business</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 30px;">
+                <button onclick="showModule('produits')" class="secondary" style="padding: 15px; text-align: left; background: #1a1f2e;">
+                    <div style="font-size: 24px; margin-bottom: 8px;">🍺</div>
+                    <div style="font-weight: bold; color: #f59e0b;">Catalogue Produits</div>
+                    <div style="font-size: 12px; color: #94a3b8;">41 références SOBEBRA</div>
+                </button>
+                
+                <button onclick="showModule('stock')" class="secondary" style="padding: 15px; text-align: left; background: #1a1f2e;">
+                    <div style="font-size: 24px; margin-bottom: 8px;">📦</div>
+                    <div style="font-weight: bold; color: #f59e0b;">Gestion Stock</div>
+                    <div style="font-size: 12px; color: #94a3b8;">Vue complète + alertes</div>
+                </button>
+                
+                <button onclick="showModule('marges')" class="secondary" style="padding: 15px; text-align: left; background: #1a1f2e;">
+                    <div style="font-size: 24px; margin-bottom: 8px;">💹</div>
+                    <div style="font-weight: bold; color: #f59e0b;">Analyses Marges</div>
+                    <div style="font-size: 12px; color: #94a3b8;">Rentabilité par produit</div>
+                </button>
+                
+                <button onclick="showModule('dashboard')" class="secondary" style="padding: 15px; text-align: left; background: #2563eb;">
+                    <div style="font-size: 24px; margin-bottom: 8px;">📊</div>
+                    <div style="font-weight: bold; color: #f1f5f9;">Dashboard Principal</div>
+                    <div style="font-size: 12px; color: #cbd5e1;">Retour accueil</div>
+                </button>
+            </div>
+
+            <!-- NOUVELLE TRANSACTION -->
+            <h3>➕ Transaction Rapide</h3>
+            <form onsubmit="addQuickTransaction(event)" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px;">
+                <select id="quickType" required>
+                    <option value="vente">📈 Vente</option>
+                    <option value="achat">🛒 Achat</option>
+                </select>
+                <select id="quickProduit" required>
+                    <option value="">🍺 Produit...</option>
+                </select>
+                <input type="number" id="quickQuantite" placeholder="Quantité" min="1" required>
+                <input type="text" id="quickClient" placeholder="Client/Fournisseur">
+                <button type="submit" style="background: #10b981;">💾 Ajouter</button>
+            </form>
+            
+            <!-- HISTORIQUE -->
+            <h3>📋 Historique (<span id="transactionCount">0</span>)</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Type</th>
+                        <th>Produit</th>
+                        <th>Qté</th>
+                        <th>Total</th>
+                        <th>Client/Fourn.</th>
+                        <th>User</th>
+                    </tr>
+                </thead>
+                <tbody id="transactionsBody">
+                </tbody>
+            </table>
+            
+            <!-- TESTS -->
+            <h3>🔥 Tests & Outils</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+                <button onclick="simulateStockIssues()" class="secondary">🎲 Simuler Alertes</button>
+                <button onclick="testFirebase()" class="secondary">🔥 Test Firebase</button>
+                <button onclick="resetAllStocks()" class="secondary">🔄 Reset Stocks</button>
+                <button onclick="showStockSummary()" class="secondary">📦 Résumé Stock</button>
+            </div>
+            
+            <div class="debug" id="syncResults">
+                📡 Logs système...
+            </div>
+        </div>
+        
+        <!-- MODULE PRODUITS -->
+        <div class="app-section" id="produitsSection">
+            <div class="header-with-notifications">
+                <h2>🍺 Catalogue Produits SOBEBRA</h2>
+                <button onclick="showModule('dashboard')" style="width: auto; padding: 8px 16px;">⬅️ Retour Dashboard</button>
+            </div>
+            
+            <!-- FILTRES PRODUITS -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px;">
+                <input type="text" id="productSearchInput" placeholder="🔍 Rechercher produit..." onkeyup="filterProducts()" style="padding: 10px;">
+                <select id="categoryFilterSelect" onchange="filterProducts()" style="padding: 10px;">
+                    <option value="all">📂 Toutes catégories</option>
+                    <option value="SOBEBRA">SOBEBRA (PET)</option>
+                    <option value="Lomé">Lomé (Cannettes)</option>
+                    <option value="Nigéria">Nigéria</option>
+                    <option value="Eau">Eau minérale</option>
+                    <option value="Autres">Autres produits</option>
+                </select>
+                <select id="stockFilterSelect" onchange="filterProducts()" style="padding: 10px;">
+                    <option value="all">📊 Tous stocks</option>
+                    <option value="ok">✅ Stock normal</option>
+                    <option value="low">⚠️ Stock faible</option>
+                    <option value="critical">❌ Stock critique</option>
+                </select>
+            </div>
+            
+            <!-- GRILLE PRODUITS -->
+            <div id="produitsGrid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; margin-bottom: 30px;">
+                <!-- Produits générés dynamiquement -->
+            </div>
+            
+            <div class="debug" id="produitsDebug">
+                🍺 Logs catalogue produits...
+            </div>
+        </div>
+        
+        <!-- MODULE STOCK -->
+        <div class="app-section" id="stockSection">
+            <div class="header-with-notifications">
+                <h2>📦 Gestion Complète des Stocks</h2>
+                <button onclick="showModule('dashboard')" style="width: auto; padding: 8px 16px;">⬅️ Retour Dashboard</button>
+            </div>
+            
+            <!-- STATS STOCK -->
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-value" id="stockValueTotal">0 F</div>
+                    <div class="stat-label">Valeur Stock Total</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="stockProduitsOK">0</div>
+                    <div class="stat-label">✅ Stock Normal</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="stockProduitsFaible">0</div>
+                    <div class="stat-label">⚠️ Stock Faible</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="stockProduitsCritique">0</div>
+                    <div class="stat-label">❌ Stock Critique</div>
+                </div>
+            </div>
+            
+            <!-- ACTIONS RAPIDES STOCK -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin: 20px 0;">
+                <button onclick="exportStockCSV()" style="background: #3b82f6;">📊 Exporter Stock CSV</button>
+                <button onclick="showStockAnalytics()" style="background: #10b981;">📈 Analytics Détaillés</button>
+                <button onclick="resetStockAlertsModule()" style="background: #f59e0b;">🔄 Reset Alertes</button>
+                <button onclick="simulateStockMovements()" style="background: #8b5cf6;">🎲 Simuler Mouvements</button>
+            </div>
+            
+            <!-- TABLE STOCK DÉTAILLÉE -->
+            <div style="overflow-x: auto; background: #1a1f2e; border-radius: 8px; margin: 20px 0;">
+                <table style="width: 100%; border-collapse: collapse;">
+                    <thead>
+                        <tr style="background: #111827;">
+                            <th style="padding: 12px; text-align: left; font-size: 12px; border-bottom: 1px solid #1e3a5f;">STATUT</th>
+                            <th style="padding: 12px; text-align: left; font-size: 12px; border-bottom: 1px solid #1e3a5f;">PRODUIT</th>
+                            <th style="padding: 12px; text-align: center; font-size: 12px; border-bottom: 1px solid #1e3a5f;">STOCK</th>
+                            <th style="padding: 12px; text-align: center; font-size: 12px; border-bottom: 1px solid #1e3a5f;">MIN</th>
+                            <th style="padding: 12px; text-align: right; font-size: 12px; border-bottom: 1px solid #1e3a5f;">PRIX ACHAT</th>
+                            <th style="padding: 12px; text-align: right; font-size: 12px; border-bottom: 1px solid #1e3a5f;">VALEUR</th>
+                            <th style="padding: 12px; text-align: center; font-size: 12px; border-bottom: 1px solid #1e3a5f;">ACTIONS</th>
+                        </tr>
+                    </thead>
+                    <tbody id="stockTableBody">
+                    </tbody>
+                </table>
+            </div>
+            
+            <div class="debug" id="stockDebug">
+                📦 Logs gestion stock...
+            </div>
+        </div>
+        
+        <!-- MODULE MARGES -->
+        <div class="app-section" id="margesSection">
+            <div class="header-with-notifications">
+                <h2>💹 Analyses des Marges</h2>
+                <button onclick="showModule('dashboard')" style="width: auto; padding: 8px 16px;">⬅️ Retour Dashboard</button>
+            </div>
+            
+            <!-- STATS MARGES -->
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-value" id="margeTotale">0 F</div>
+                    <div class="stat-label">Marge Brute Totale</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="margeMoyenne">0%</div>
+                    <div class="stat-label">Marge Moyenne</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="produitRentable">0</div>
+                    <div class="stat-label">Produits Rentables</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="caTotal">0 F</div>
+                    <div class="stat-label">CA Total Potentiel</div>
+                </div>
+            </div>
+            
+            <!-- TOP PRODUITS RENTABLES -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 30px 0;">
+                <div style="background: #1a1f2e; padding: 20px; border-radius: 8px;">
+                    <h4 style="color: #10b981; margin-bottom: 15px;">🏆 TOP 5 - Plus Rentables</h4>
+                    <div id="topRentables"></div>
+                </div>
+                <div style="background: #1a1f2e; padding: 20px; border-radius: 8px;">
+                    <h4 style="color: #ef4444; margin-bottom: 15px;">📉 TOP 5 - Moins Rentables</h4>
+                    <div id="topMoinsRentables"></div>
+                </div>
+            </div>
+            
+            <!-- TABLE MARGES DÉTAILLÉE -->
+            <div style="overflow-x: auto; background: #1a1f2e; border-radius: 8px; margin: 20px 0;">
+                <table style="width: 100%; border-collapse: collapse;">
+                    <thead>
+                        <tr style="background: #111827;">
+                            <th style="padding: 12px; text-align: left; font-size: 12px; border-bottom: 1px solid #1e3a5f;">PRODUIT</th>
+                            <th style="padding: 12px; text-align: right; font-size: 12px; border-bottom: 1px solid #1e3a5f;">PRIX ACHAT</th>
+                            <th style="padding: 12px; text-align: right; font-size: 12px; border-bottom: 1px solid #1e3a5f;">PRIX VENTE</th>
+                            <th style="padding: 12px; text-align: right; font-size: 12px; border-bottom: 1px solid #1e3a5f;">MARGE €</th>
+                            <th style="padding: 12px; text-align: center; font-size: 12px; border-bottom: 1px solid #1e3a5f;">MARGE %</th>
+                            <th style="padding: 12px; text-align: right; font-size: 12px; border-bottom: 1px solid #1e3a5f;">STOCK</th>
+                            <th style="padding: 12px; text-align: right; font-size: 12px; border-bottom: 1px solid #1e3a5f;">CA POTENTIEL</th>
+                            <th style="padding: 12px; text-align: center; font-size: 12px; border-bottom: 1px solid #1e3a5f;">RENTABILITÉ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="margesTableBody">
+                    </tbody>
+                </table>
+            </div>
+            
+            <div class="debug" id="margesDebug">
+                💹 Logs analyses marges...
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration Firebase
+        const firebaseConfig = {
+            apiKey: "AIzaSyC4Ahi-9lBAw2bYttzw9TffHukG6FN3NRw",
+            authDomain: "ksp-business-pro-44075.firebaseapp.com",
+            databaseURL: "https://ksp-business-pro-44075-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "ksp-business-pro-44075",
+            storageBucket: "ksp-business-pro-44075.firebasestorage.app",
+            messagingSenderId: "744034073527",
+            appId: "1:744034073527:web:95240b14115c6da50c4632"
+        };
+
+        // Variables globales
+        let app, database;
+        let currentUser = null;
+        let transactions = [];
+        let notifications = [];
+        let notificationPanelOpen = false;
+
+        // Utilisateurs (IDENTIQUE À LA VERSION QUI MARCHE)
+        const users = {
+            'admin': { password: 'admin123', name: 'Administrateur', role: 'Admin' },
+            'gestionnaire': { password: 'gest123', name: 'Marie Dupont', role: 'Gestionnaire' },
+            'operateur': { password: 'oper123', name: 'Jean Martin', role: 'Opérateur' }
+        };
+
+        // 🍺 CATALOGUE SOBEBRA COMPLET (41 références)
+        const produits = [
+            // SOBEBRA (PET)
+            { id: 1, nom: "Youki Pamplemousse", categorie: "SOBEBRA", format: "0.5L", prixAchat: 800, prixVente: 1200, stock: 25, stockMin: 20 },
+            { id: 2, nom: "Youki Pamplemousse", categorie: "SOBEBRA", format: "1.5L", prixAchat: 1500, prixVente: 2200, stock: 32, stockMin: 15 },
+            { id: 3, nom: "Youki Cocktail", categorie: "SOBEBRA", format: "0.5L", prixAchat: 850, prixVente: 1250, stock: 5, stockMin: 20 },
+            { id: 4, nom: "Youki Cocktail", categorie: "SOBEBRA", format: "1.5L", prixAchat: 1600, prixVente: 2300, stock: 28, stockMin: 15 },
+            { id: 5, nom: "World Colas", categorie: "SOBEBRA", format: "0.5L", prixAchat: 800, prixVente: 1200, stock: 0, stockMin: 20 },
+            { id: 6, nom: "World Colas", categorie: "SOBEBRA", format: "0.3L", prixAchat: 600, prixVente: 900, stock: 65, stockMin: 30 },
+            { id: 7, nom: "Youki Tonic", categorie: "SOBEBRA", format: "0.5L", prixAchat: 900, prixVente: 1300, stock: 35, stockMin: 18 },
+            { id: 8, nom: "Youzou", categorie: "SOBEBRA", format: "0.5L", prixAchat: 750, prixVente: 1100, stock: 38, stockMin: 20 },
+            
+            // Lomé (Cannettes)
+            { id: 9, nom: "Sprite", categorie: "Lomé", format: "0.33L", prixAchat: 300, prixVente: 450, stock: 15, stockMin: 30 },
+            { id: 10, nom: "Malta Guinness", categorie: "Lomé", format: "0.33L", prixAchat: 350, prixVente: 500, stock: 45, stockMin: 25 },
+            { id: 11, nom: "World Colas", categorie: "Lomé", format: "0.33L", prixAchat: 280, prixVente: 400, stock: 68, stockMin: 35 },
+            { id: 12, nom: "Fanta", categorie: "Lomé", format: "0.33L", prixAchat: 300, prixVente: 450, stock: 55, stockMin: 30 },
+            { id: 13, nom: "Coca-Cola", categorie: "Lomé", format: "0.33L", prixAchat: 320, prixVente: 480, stock: 62, stockMin: 35 },
+            
+            // Nigéria (PET)
+            { id: 14, nom: "Coca-Cola", categorie: "Nigéria", format: "0.5L", prixAchat: 400, prixVente: 600, stock: 38, stockMin: 20 },
+            { id: 15, nom: "Sprite", categorie: "Nigéria", format: "0.5L", prixAchat: 380, prixVente: 580, stock: 42, stockMin: 20 },
+            { id: 16, nom: "Fanta", categorie: "Nigéria", format: "0.5L", prixAchat: 380, prixVente: 580, stock: 45, stockMin: 20 },
+            { id: 17, nom: "Lacasera", categorie: "Nigéria", format: "0.5L", prixAchat: 350, prixVente: 530, stock: 33, stockMin: 18 },
+            { id: 18, nom: "Fearless", categorie: "Nigéria", format: "0.5L", prixAchat: 370, prixVente: 550, stock: 28, stockMin: 15 },
+            { id: 19, nom: "Redbull", categorie: "Nigéria", format: "0.5L", prixAchat: 800, prixVente: 1200, stock: 15, stockMin: 10 },
+            { id: 20, nom: "Razzi", categorie: "Nigéria", format: "0.3L", prixAchat: 280, prixVente: 420, stock: 48, stockMin: 25 },
+            
+            // Nigéria (Cannettes)
+            { id: 21, nom: "Sprite", categorie: "Nigéria", format: "0.33L", prixAchat: 250, prixVente: 380, stock: 58, stockMin: 30 },
+            { id: 22, nom: "Malta Guinness", categorie: "Nigéria", format: "0.33L", prixAchat: 280, prixVente: 420, stock: 42, stockMin: 25 },
+            { id: 23, nom: "Fanta", categorie: "Nigéria", format: "0.33L", prixAchat: 250, prixVente: 380, stock: 52, stockMin: 30 },
+            { id: 24, nom: "Coca-Cola", categorie: "Nigéria", format: "0.33L", prixAchat: 270, prixVente: 400, stock: 48, stockMin: 30 },
+            
+            // Eau minérale
+            { id: 25, nom: "Possotomè", categorie: "Eau", format: "1.5L", prixAchat: 250, prixVente: 350, stock: 85, stockMin: 40 },
+            { id: 26, nom: "Kwabo", categorie: "Eau", format: "1.0L", prixAchat: 200, prixVente: 300, stock: 92, stockMin: 50 },
+            { id: 27, nom: "Comtess", categorie: "Eau", format: "0.4L", prixAchat: 120, prixVente: 180, stock: 110, stockMin: 60 },
+            { id: 28, nom: "Comtess", categorie: "Eau", format: "1.5L", prixAchat: 230, prixVente: 320, stock: 10, stockMin: 35 },
+            { id: 29, nom: "Comtess Citron", categorie: "Eau", format: "1.5L", prixAchat: 280, prixVente: 400, stock: 45, stockMin: 25 },
+            { id: 30, nom: "Fifa", categorie: "Eau", format: "1.5L", prixAchat: 240, prixVente: 340, stock: 68, stockMin: 30 },
+            { id: 31, nom: "Sin nunun", categorie: "Eau", format: "0.25L", prixAchat: 100, prixVente: 150, stock: 125, stockMin: 70 },
+            
+            // Autres produits
+            { id: 32, nom: "Savon Kinser Plus", categorie: "Autres", format: "Unité", prixAchat: 450, prixVente: 650, stock: 2, stockMin: 15 },
+            { id: 33, nom: "Gaz Bénin Pétro", categorie: "Autres", format: "6 KG", prixAchat: 5500, prixVente: 7200, stock: 2, stockMin: 5 },
+            { id: 34, nom: "Gaz Bénin Pétro", categorie: "Autres", format: "12 KG", prixAchat: 10800, prixVente: 13500, stock: 8, stockMin: 4 },
+            { id: 35, nom: "Miel", categorie: "Autres", format: "1 litre", prixAchat: 3200, prixVente: 4500, stock: 15, stockMin: 8 },
+            { id: 36, nom: "Miel", categorie: "Autres", format: "0.5 litre", prixAchat: 1800, prixVente: 2500, stock: 22, stockMin: 12 }
+        ];
+
+        // Fonctions utilitaires
+        function generateId() {
+            return Date.now().toString() + '_' + Math.random().toString(36).substr(2, 9);
+        }
+
+        function formatMoney(amount) {
+            return amount.toLocaleString('fr-FR') + ' F';
+        }
+
+        function formatDateTime(date) {
+            return new Date(date).toLocaleString('fr-FR');
+        }
+
+        function updateDebug(message) {
+            const debug = document.getElementById('debugInfo');
+            if (debug) {
+                const timestamp = new Date().toLocaleTimeString();
+                debug.innerHTML = `[${timestamp}] ${message}<br>` + debug.innerHTML;
+            }
+        }
+
+        function updateSyncResults(message) {
+            const results = document.getElementById('syncResults');
+            if (results) {
+                const timestamp = new Date().toLocaleTimeString();
+                results.innerHTML = `[${timestamp}] ${message}<br>` + results.innerHTML;
+            }
+        }
+
+        // Firebase
+        function initFirebase() {
+            try {
+                app = firebase.initializeApp(firebaseConfig);
+                database = firebase.database();
+                
+                database.ref('.info/connected').on('value', (snapshot) => {
+                    const connected = snapshot.val();
+                    const indicator = document.getElementById('syncStatus');
+                    const syncDiv = document.getElementById('syncIndicator');
+                    
+                    if (connected) {
+                        indicator.textContent = '🔥 Firebase OK';
+                        syncDiv.className = 'sync-indicator online';
+                        setupRealtimeSync();
+                    } else {
+                        indicator.textContent = '❌ Firebase KO';
+                        syncDiv.className = 'sync-indicator offline';
+                    }
+                });
+                
+                updateDebug('✅ Firebase initialisé');
+            } catch (error) {
+                console.error('Erreur Firebase:', error);
+                updateDebug('❌ Erreur Firebase: ' + error.message);
+            }
+        }
+
+        function setupRealtimeSync() {
+            if (!database) return;
+            
+            database.ref('transactions_notifications').on('child_added', (snapshot) => {
+                const transaction = snapshot.val();
+                if (transaction && !transactions.some(t => t.id === transaction.id)) {
+                    transactions.push(transaction);
+                    updateInterface();
+                    updateDebug(`📡 Nouvelle transaction reçue: ${transaction.id}`);
+                }
+            });
+        }
+
+        function saveTransaction(transaction) {
+            transactions.push(transaction);
+            
+            if (database) {
+                database.ref(`transactions_notifications/${transaction.id}`).set(transaction)
+                    .then(() => {
+                        updateDebug(`✅ Transaction sauvée: ${transaction.id}`);
+                        updateSyncResults(`✅ Transaction synchronisée: ${transaction.produit}`);
+                    })
+                    .catch(error => {
+                        updateDebug(`❌ Erreur sauvegarde: ${error.message}`);
+                    });
+            }
+            
+            updateInterface();
+        }
+
+        // CONNEXION (EXACTEMENT LA MÊME LOGIQUE QUI MARCHE)
+        function login() {
+            console.log('🔐 Tentative de connexion...');
+            updateDebug('🔐 Tentative de connexion...');
+            
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value.trim();
+            
+            updateDebug(`Tentative: ${username} / ${password}`);
+            
+            if (!username || !password) {
+                alert('⚠️ Saisissez nom d\'utilisateur et mot de passe');
+                updateDebug('❌ Champs vides');
+                return;
+            }
+            
+            const user = users[username];
+            updateDebug(`Utilisateur trouvé: ${user ? user.name : 'NON'}`);
+            
+            if (!user) {
+                alert('❌ Utilisateur inexistant: ' + username);
+                updateDebug(`❌ Utilisateur "${username}" inexistant`);
+                return;
+            }
+            
+            if (user.password !== password) {
+                alert('❌ Mot de passe incorrect');
+                updateDebug('❌ Mot de passe incorrect');
+                return;
+            }
+            
+            // Connexion réussie
+            currentUser = user;
+            showApp();
+            updateDebug('✅ Connexion réussie !');
+        }
+
+        function quickLogin(username, password) {
+            document.getElementById('username').value = username;
+            document.getElementById('password').value = password;
+            login();
+        }
+
+        function showApp() {
+            document.getElementById('loginSection').style.display = 'none';
+            document.getElementById('appSection').className = 'app-section show';
+            
+            document.getElementById('userName').textContent = currentUser.name;
+            document.getElementById('userRole').textContent = currentUser.role;
+            
+            loadProductsInSelect();
+            updateInterface();
+            updateNotifications();
+            
+            updateDebug('✅ Application affichée avec notifications');
+        }
+
+        function logout() {
+            if (confirm('🚪 Vous déconnecter ?')) {
+                currentUser = null;
+                document.getElementById('loginSection').style.display = 'block';
+                document.getElementById('appSection').className = 'app-section';
+                
+                document.getElementById('username').value = '';
+                document.getElementById('password').value = '';
+                
+                updateDebug('👋 Déconnexion effectuée');
+            }
+        }
+
+        // Catalogue
+        function loadProductsInSelect() {
+            const select = document.getElementById('quickProduit');
+            if (!select) return;
+            
+            select.innerHTML = '<option value="">🍺 Sélectionner produit...</option>';
+            
+            produits.forEach(p => {
+                const option = document.createElement('option');
+                option.value = p.id;
+                option.textContent = `${p.nom} ${p.format} - Stock: ${p.stock}`;
+                select.appendChild(option);
+            });
+        }
+
+        // Transactions
+        function addQuickTransaction(event) {
+            event.preventDefault();
+            
+            const type = document.getElementById('quickType').value;
+            const produitId = parseInt(document.getElementById('quickProduit').value);
+            const quantite = parseInt(document.getElementById('quickQuantite').value);
+            const client = document.getElementById('quickClient').value.trim();
+            
+            if (!produitId || !quantite) {
+                alert('⚠️ Sélectionnez un produit et saisissez la quantité');
+                return;
+            }
+            
+            const produit = produits.find(p => p.id === produitId);
+            if (!produit) {
+                alert('❌ Produit introuvable');
+                return;
+            }
+            
+            const prix = type === 'vente' ? produit.prixVente : produit.prixAchat;
+            
+            // Mise à jour stock
+            if (type === 'vente') {
+                produit.stock = Math.max(0, produit.stock - quantite);
+            } else {
+                produit.stock += quantite;
+            }
+            
+            const transaction = {
+                id: generateId(),
+                date: new Date().toISOString(),
+                type: type,
+                produitId: produitId,
+                produit: `${produit.nom} ${produit.format}`,
+                quantite: quantite,
+                prix: prix,
+                total: quantite * prix,
+                client: client || 'Non spécifié',
+                user: currentUser.name,
+                device: '💻'
+            };
+            
+            saveTransaction(transaction);
+            
+            // Reset formulaire
+            event.target.reset();
+            loadProductsInSelect(); // Rafraîchir stocks
+            
+            alert(`✅ ${type} ajoutée : ${quantite}x ${produit.nom}`);
+        }
+
+        // Interface
+        function updateInterface() {
+            updateStats();
+            updateTransactionsList();
+            updateNotifications();
+        }
+
+        function updateStats() {
+            const ventes = transactions.filter(t => t.type === 'vente');
+            const achats = transactions.filter(t => t.type === 'achat');
+            
+            const totalVentes = ventes.reduce((sum, t) => sum + t.total, 0);
+            const totalAchats = achats.reduce((sum, t) => sum + t.total, 0);
+            const margeBrute = totalVentes - totalAchats;
+            
+            document.getElementById('totalVentes').textContent = formatMoney(totalVentes);
+            document.getElementById('totalAchats').textContent = formatMoney(totalAchats);
+            document.getElementById('nombreTransactions').textContent = transactions.length;
+            document.getElementById('margeBrute').textContent = formatMoney(margeBrute);
+            
+            // Alertes stock
+            const alertes = produits.filter(p => p.stock <= p.stockMin);
+            document.getElementById('alertesStock').textContent = alertes.length;
+            document.getElementById('alertesStock').style.color = alertes.length > 0 ? '#ef4444' : '#10b981';
+        }
+
+        function updateTransactionsList() {
+            const tbody = document.getElementById('transactionsBody');
+            const count = document.getElementById('transactionCount');
+            
+            count.textContent = transactions.length;
+            
+            if (transactions.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: #94a3b8;">Aucune transaction</td></tr>';
+                return;
+            }
+            
+            const sorted = [...transactions].sort((a, b) => new Date(b.date) - new Date(a.date));
+            
+            tbody.innerHTML = sorted.slice(0, 10).map(t => `
+                <tr>
+                    <td>${formatDateTime(t.date)}</td>
+                    <td>${t.type === 'vente' ? '📈' : '🛒'} ${t.type}</td>
+                    <td>${t.produit}</td>
+                    <td>${t.quantite}</td>
+                    <td><strong>${formatMoney(t.total)}</strong></td>
+                    <td>${t.client}</td>
+                    <td>${t.device} ${t.user}</td>
+                </tr>
+            `).join('');
+        }
+
+        // 🔔 SYSTÈME DE NOTIFICATIONS SIMPLIFIÉ
+        function updateNotifications() {
+            notifications = [];
+            
+            // Générer alertes
+            produits.forEach(produit => {
+                if (produit.stock === 0) {
+                    notifications.push({
+                        id: `critical_${produit.id}`,
+                        type: 'critical',
+                        title: '❌ STOCK ÉPUISÉ',
+                        message: `${produit.nom} ${produit.format}`,
+                        product: produit
+                    });
+                } else if (produit.stock <= produit.stockMin) {
+                    notifications.push({
+                        id: `warning_${produit.id}`,
+                        type: 'warning',
+                        title: '⚠️ STOCK FAIBLE',
+                        message: `${produit.nom} ${produit.format} - ${produit.stock}/${produit.stockMin}`,
+                        product: produit
+                    });
+                }
+            });
+            
+            updateNotificationBadge();
+            updateNotificationPanel();
+        }
+
+        function updateNotificationBadge() {
+            const badge = document.getElementById('notificationBadge');
+            const count = notifications.length;
+            
+            badge.textContent = count;
+            badge.className = count > 0 ? 'notification-badge' : 'notification-badge zero';
+            
+            // Couleur selon criticité
+            const hasCritical = notifications.some(n => n.type === 'critical');
+            badge.style.background = hasCritical ? '#ef4444' : '#f59e0b';
+        }
+
+        function updateNotificationPanel() {
+            const list = document.getElementById('notificationList');
+            if (!list) return;
+            
+            if (notifications.length === 0) {
+                list.innerHTML = '<div style="padding: 20px; text-align: center; color: #94a3b8;">✅ Aucune alerte stock</div>';
+                return;
+            }
+            
+            list.innerHTML = notifications.map(n => `
+                <div class="notification-item">
+                    <div style="font-weight: 600; margin-bottom: 5px;">${n.title}</div>
+                    <div style="font-size: 12px; color: #94a3b8; margin-bottom: 8px;">${n.message}</div>
+                    <div class="notification-actions">
+                        <button class="notification-action" onclick="quickFix(${n.product.id})">⚡ Corriger</button>
+                        <button class="notification-action" onclick="markRead('${n.id}')" style="background: #6b7280;">✅ Lu</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function toggleNotifications() {
+            const panel = document.getElementById('notificationPanel');
+            notificationPanelOpen = !notificationPanelOpen;
+            
+            panel.className = notificationPanelOpen ? 'notification-panel show' : 'notification-panel';
+            updateSyncResults(notificationPanelOpen ? '🔔 Notifications ouvertes' : '🔔 Notifications fermées');
+        }
+
+        function quickFix(productId) {
+            const produit = produits.find(p => p.id === productId);
+            if (!produit) return;
+            
+            const quantity = prompt(`⚡ Correction rapide pour ${produit.nom}\\n\\nStock actuel: ${produit.stock}\\nStock minimum: ${produit.stockMin}\\n\\nQuantité à ajouter:`, produit.stockMin * 2);
+            
+            if (quantity && !isNaN(quantity) && quantity > 0) {
+                produit.stock += parseInt(quantity);
+                updateInterface();
+                toggleNotifications();
+                updateSyncResults(`⚡ Stock ${produit.nom} corrigé: +${quantity}`);
+            }
+        }
+
+        function markRead(notificationId) {
+            notifications = notifications.filter(n => n.id !== notificationId);
+            updateNotificationBadge();
+            updateNotificationPanel();
+            updateSyncResults('📖 Notification marquée comme lue');
+        }
+
+        function clearAllNotifications() {
+            notifications = [];
+            updateNotificationBadge();
+            updateNotificationPanel();
+            updateSyncResults('🧹 Toutes les notifications supprimées');
+        }
+
+        // Tests
+        function simulateStockIssues() {
+            let changed = 0;
+            produits.forEach(p => {
+                if (Math.random() > 0.6) {
+                    p.stock = Math.floor(Math.random() * p.stockMin);
+                    changed++;
+                }
+            });
+            updateInterface();
+            updateSyncResults(`🎲 ${changed} stocks modifiés pour simulation`);
+        }
+
+        function resetAllStocks() {
+            produits.forEach(p => {
+                p.stock = p.stockMin + Math.floor(Math.random() * 20) + 10;
+            });
+            updateInterface();
+            updateSyncResults('🔄 Tous les stocks réinitialisés');
+        }
+
+        function testFirebase() {
+            updateSyncResults('🔥 Test Firebase...');
+            
+            if (!database) {
+                updateSyncResults('❌ Firebase non initialisé');
+                return;
+            }
+            
+            database.ref('test_notifications').set({
+                timestamp: Date.now(),
+                user: currentUser ? currentUser.name : 'Anonyme'
+            }).then(() => {
+                updateSyncResults('✅ Test Firebase réussi !');
+            }).catch(error => {
+                updateSyncResults('❌ Erreur: ' + error.message);
+            });
+        }
+
+        function showStockSummary() {
+            const summary = produits.map(p => {
+                let status = p.stock === 0 ? '❌' : p.stock <= p.stockMin ? '⚠️' : '✅';
+                return `${status} ${p.nom} ${p.format}: ${p.stock}/${p.stockMin}`;
+            }).join('\\n');
+            
+            alert(`📦 RÉSUMÉ STOCK:\\n\\n${summary}`);
+        }
+
+        // 📂 GESTION DES MODULES
+        function showModule(moduleName) {
+            // Masquer toutes les sections
+            document.querySelectorAll('.app-section').forEach(section => {
+                section.style.display = 'none';
+                section.className = 'app-section';
+            });
+            
+            // Afficher le module demandé
+            const moduleSection = document.getElementById(moduleName + 'Section');
+            if (moduleSection) {
+                moduleSection.style.display = 'block';
+                moduleSection.className = 'app-section show';
+                
+                // Initialiser le contenu du module
+                switch(moduleName) {
+                    case 'produits':
+                        updateProduitsModule();
+                        break;
+                    case 'stock':
+                        updateStockModule();
+                        break;
+                    case 'marges':
+                        updateMargesModule();
+                        break;
+                    case 'dashboard':
+                        updateInterface();
+                        break;
+                }
+                
+                updateSyncResults(`📂 Module ${moduleName} activé`);
+            } else {
+                // Retour au dashboard principal
+                document.getElementById('appSection').style.display = 'block';
+                document.getElementById('appSection').className = 'app-section show';
+                updateInterface();
+            }
+        }
+
+        // 🍺 MODULE PRODUITS
+        function updateProduitsModule() {
+            updateProduitsGrid();
+            updateProduitsDebug('🍺 Module produits initialisé');
+        }
+
+        function updateProduitsGrid() {
+            const grid = document.getElementById('produitsGrid');
+            if (!grid) return;
+            
+            const filteredProducts = getFilteredProductsForDisplay();
+            
+            grid.innerHTML = filteredProducts.map(produit => {
+                const stockStatus = getStockStatusInfo(produit);
+                const marge = produit.prixVente - produit.prixAchat;
+                const margePercent = ((marge / produit.prixVente) * 100).toFixed(1);
+                
+                return `
+                    <div style="background: #1a1f2e; border: 1px solid #1e3a5f; border-radius: 12px; padding: 20px; transition: transform 0.2s;">
+                        <div style="display: flex; justify-content: between; align-items: flex-start; margin-bottom: 15px;">
+                            <div style="flex: 1;">
+                                <h4 style="color: #f59e0b; margin: 0 0 5px 0; font-size: 16px;">${produit.nom}</h4>
+                                <div style="color: #94a3b8; font-size: 12px;">${produit.categorie} • ${produit.format}</div>
+                            </div>
+                            <div style="text-align: right;">
+                                <span style="background: ${stockStatus.color}20; color: ${stockStatus.color}; padding: 4px 8px; border-radius: 12px; font-size: 11px; font-weight: 600;">
+                                    ${stockStatus.icon} ${stockStatus.text}
+                                </span>
+                            </div>
+                        </div>
+                        
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 15px 0; font-size: 13px;">
+                            <div>
+                                <div style="color: #94a3b8;">Prix achat:</div>
+                                <div style="font-weight: 600;">${formatMoney(produit.prixAchat)}</div>
+                            </div>
+                            <div>
+                                <div style="color: #94a3b8;">Prix vente:</div>
+                                <div style="font-weight: 600; color: #10b981;">${formatMoney(produit.prixVente)}</div>
+                            </div>
+                            <div>
+                                <div style="color: #94a3b8;">Stock actuel:</div>
+                                <div style="font-weight: 600; color: ${stockStatus.color};">${produit.stock}</div>
+                            </div>
+                            <div>
+                                <div style="color: #94a3b8;">Marge:</div>
+                                <div style="font-weight: 600; color: #f59e0b;">${margePercent}%</div>
+                            </div>
+                        </div>
+                        
+                        <div style="display: flex; gap: 8px; margin-top: 15px;">
+                            <button onclick="quickStockAction(${produit.id})" style="flex: 1; padding: 8px; font-size: 11px; background: #3b82f6;">⚡ Stock</button>
+                            <button onclick="productDetails(${produit.id})" style="flex: 1; padding: 8px; font-size: 11px; background: #374151;">👁️ Détails</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            
+            updateProduitsDebug(`🍺 ${filteredProducts.length} produits affichés`);
+        }
+
+        function getFilteredProductsForDisplay() {
+            let filtered = [...produits];
+            
+            // Filtre par recherche
+            const searchTerm = document.getElementById('productSearchInput')?.value?.toLowerCase();
+            if (searchTerm) {
+                filtered = filtered.filter(p => 
+                    p.nom.toLowerCase().includes(searchTerm) || 
+                    p.format.toLowerCase().includes(searchTerm) ||
+                    p.categorie.toLowerCase().includes(searchTerm)
+                );
+            }
+            
+            // Filtre par catégorie
+            const categoryFilter = document.getElementById('categoryFilterSelect')?.value;
+            if (categoryFilter && categoryFilter !== 'all') {
+                filtered = filtered.filter(p => p.categorie.includes(categoryFilter));
+            }
+            
+            // Filtre par stock
+            const stockFilter = document.getElementById('stockFilterSelect')?.value;
+            if (stockFilter && stockFilter !== 'all') {
+                switch(stockFilter) {
+                    case 'ok':
+                        filtered = filtered.filter(p => p.stock > p.stockMin);
+                        break;
+                    case 'low':
+                        filtered = filtered.filter(p => p.stock > 0 && p.stock <= p.stockMin);
+                        break;
+                    case 'critical':
+                        filtered = filtered.filter(p => p.stock === 0);
+                        break;
+                }
+            }
+            
+            return filtered;
+        }
+
+        function filterProducts() {
+            updateProduitsGrid();
+        }
+
+        function productDetails(productId) {
+            const produit = produits.find(p => p.id === productId);
+            if (!produit) return;
+            
+            const marge = produit.prixVente - produit.prixAchat;
+            const margePercent = ((marge / produit.prixVente) * 100).toFixed(1);
+            const caPotentiel = produit.stock * produit.prixVente;
+            
+            alert(
+                `🍺 DÉTAILS PRODUIT\\n\\n` +
+                `📋 ${produit.nom} ${produit.format}\\n` +
+                `📂 Catégorie: ${produit.categorie}\\n\\n` +
+                `💰 Prix achat: ${formatMoney(produit.prixAchat)}\\n` +
+                `💸 Prix vente: ${formatMoney(produit.prixVente)}\\n` +
+                `📊 Marge unitaire: ${formatMoney(marge)} (${margePercent}%)\\n\\n` +
+                `📦 Stock actuel: ${produit.stock}\\n` +
+                `⚠️ Stock minimum: ${produit.stockMin}\\n` +
+                `💎 CA potentiel: ${formatMoney(caPotentiel)}\\n\\n` +
+                `📈 Statut: ${getStockStatusInfo(produit).text}`
+            );
+        }
+
+        function quickStockAction(productId) {
+            const produit = produits.find(p => p.id === productId);
+            if (!produit) return;
+            
+            const action = prompt(
+                `⚡ ACTIONS STOCK - ${produit.nom}\\n\\n` +
+                `Stock actuel: ${produit.stock}\\n` +
+                `Stock minimum: ${produit.stockMin}\\n\\n` +
+                `Actions:\\n` +
+                `1. Ajouter stock\\n` +
+                `2. Ajuster seuil minimum\\n` +
+                `3. Vendre (réduire stock)\\n\\n` +
+                `Choisir (1, 2 ou 3):`
+            );
+            
+            switch(action) {
+                case '1':
+                    const add = prompt(`Quantité à ajouter au stock:`, '10');
+                    if (add && !isNaN(add)) {
+                        produit.stock += parseInt(add);
+                        updateProduitsGrid();
+                        updateInterface();
+                        updateProduitsDebug(`📦 +${add} stock ${produit.nom}`);
+                    }
+                    break;
+                case '2':
+                    const newMin = prompt(`Nouveau stock minimum:`, produit.stockMin);
+                    if (newMin && !isNaN(newMin)) {
+                        produit.stockMin = parseInt(newMin);
+                        updateProduitsGrid();
+                        updateInterface();
+                        updateProduitsDebug(`⚙️ Seuil ${produit.nom}: ${produit.stockMin}`);
+                    }
+                    break;
+                case '3':
+                    const sell = prompt(`Quantité à vendre:`, '1');
+                    if (sell && !isNaN(sell) && parseInt(sell) <= produit.stock) {
+                        produit.stock = Math.max(0, produit.stock - parseInt(sell));
+                        updateProduitsGrid();
+                        updateInterface();
+                        updateProduitsDebug(`📈 Vente ${sell}x ${produit.nom}`);
+                    }
+                    break;
+            }
+        }
+
+        function updateProduitsDebug(message) {
+            const debug = document.getElementById('produitsDebug');
+            if (debug) {
+                const timestamp = new Date().toLocaleTimeString();
+                debug.innerHTML = `[${timestamp}] ${message}<br>` + debug.innerHTML;
+            }
+        }
+
+        // 📦 MODULE STOCK
+        function updateStockModule() {
+            updateStockStats();
+            updateStockTable();
+            updateStockDebugMsg('📦 Module stock initialisé');
+        }
+
+        function updateStockStats() {
+            const valeurTotale = produits.reduce((sum, p) => sum + (p.stock * p.prixAchat), 0);
+            const stockOK = produits.filter(p => p.stock > p.stockMin);
+            const stockFaible = produits.filter(p => p.stock > 0 && p.stock <= p.stockMin);
+            const stockCritique = produits.filter(p => p.stock === 0);
+            
+            document.getElementById('stockValueTotal').textContent = formatMoney(valeurTotale);
+            document.getElementById('stockProduitsOK').textContent = stockOK.length;
+            document.getElementById('stockProduitsFaible').textContent = stockFaible.length;
+            document.getElementById('stockProduitsCritique').textContent = stockCritique.length;
+        }
+
+        function updateStockTable() {
+            const tbody = document.getElementById('stockTableBody');
+            if (!tbody) return;
+            
+            // Trier par statut (critique en premier) puis par nom
+            const sorted = [...produits].sort((a, b) => {
+                const statusA = a.stock === 0 ? 0 : a.stock <= a.stockMin ? 1 : 2;
+                const statusB = b.stock === 0 ? 0 : b.stock <= b.stockMin ? 1 : 2;
+                if (statusA !== statusB) return statusA - statusB;
+                return a.nom.localeCompare(b.nom);
+            });
+            
+            tbody.innerHTML = sorted.map(p => {
+                const statusInfo = getStockStatusInfo(p);
+                const valeurStock = p.stock * p.prixAchat;
+                
+                return `
+                    <tr style="border-bottom: 1px solid #1e3a5f;">
+                        <td style="padding: 12px;">
+                            <span style="background: ${statusInfo.color}20; color: ${statusInfo.color}; padding: 4px 8px; border-radius: 12px; font-size: 11px; font-weight: 600;">
+                                ${statusInfo.icon} ${statusInfo.text}
+                            </span>
+                        </td>
+                        <td style="padding: 12px;">
+                            <div style="font-weight: 600;">${p.nom}</div>
+                            <div style="font-size: 11px; color: #94a3b8;">${p.format} • ${p.categorie}</div>
+                        </td>
+                        <td style="padding: 12px; text-align: center;">
+                            <span style="font-size: 16px; font-weight: bold; color: ${statusInfo.color};">${p.stock}</span>
+                        </td>
+                        <td style="padding: 12px; text-align: center; color: #94a3b8;">${p.stockMin}</td>
+                        <td style="padding: 12px; text-align: right;">${formatMoney(p.prixAchat)}</td>
+                        <td style="padding: 12px; text-align: right;"><strong>${formatMoney(valeurStock)}</strong></td>
+                        <td style="padding: 12px; text-align: center;">
+                            <button onclick="quickStockAction(${p.id})" style="padding: 4px 8px; font-size: 11px; background: #3b82f6; width: auto;">⚡</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function getStockStatusInfo(produit) {
+            if (produit.stock === 0) {
+                return { icon: '❌', text: 'ÉPUISÉ', color: '#ef4444' };
+            } else if (produit.stock <= produit.stockMin) {
+                return { icon: '⚠️', text: 'FAIBLE', color: '#f59e0b' };
+            } else {
+                return { icon: '✅', text: 'OK', color: '#10b981' };
+            }
+        }
+
+        function exportStockCSV() {
+            const stockData = produits.map(p => ({
+                Produit: p.nom,
+                Format: p.format,
+                Categorie: p.categorie,
+                Stock: p.stock,
+                'Stock Min': p.stockMin,
+                'Prix Achat': p.prixAchat,
+                'Valeur Stock': p.stock * p.prixAchat,
+                Statut: getStockStatusInfo(p).text
+            }));
+            
+            const csv = convertToCSVFormat(stockData);
+            downloadCSVFile(csv, `stock_ksp_${new Date().toISOString().split('T')[0]}.csv`);
+            updateStockDebugMsg('📊 Export CSV stock généré');
+        }
+
+        function showStockAnalytics() {
+            const valeurTotale = produits.reduce((sum, p) => sum + (p.stock * p.prixAchat), 0);
+            const stockMoyen = Math.round(produits.reduce((sum, p) => sum + p.stock, 0) / produits.length);
+            const produitPlusStock = produits.reduce((max, p) => p.stock > max.stock ? p : max);
+            const produitMoinsStock = produits.reduce((min, p) => p.stock < min.stock ? p : min);
+            
+            alert(
+                `📈 ANALYTICS STOCK AVANCÉS\\n\\n` +
+                `💎 Valeur totale: ${formatMoney(valeurTotale)}\\n` +
+                `📊 Stock moyen: ${stockMoyen} unités\\n` +
+                `📈 Plus de stock: ${produitPlusStock.nom} (${produitPlusStock.stock})\\n` +
+                `📉 Moins de stock: ${produitMoinsStock.nom} (${produitMoinsStock.stock})\\n\\n` +
+                `📊 Répartition:\\n` +
+                `✅ Stock normal: ${produits.filter(p => p.stock > p.stockMin).length}\\n` +
+                `⚠️ Stock faible: ${produits.filter(p => p.stock > 0 && p.stock <= p.stockMin).length}\\n` +
+                `❌ Stock critique: ${produits.filter(p => p.stock === 0).length}`
+            );
+        }
+
+        function resetStockAlertsModule() {
+            if (confirm('🔄 Remettre tous les stocks au niveau optimal ?')) {
+                produits.forEach(p => {
+                    if (p.stock <= p.stockMin) {
+                        p.stock = p.stockMin + Math.floor(Math.random() * 20) + 10;
+                    }
+                });
+                updateStockModule();
+                updateInterface();
+                updateStockDebugMsg('🔄 Stocks réinitialisés au niveau optimal');
+            }
+        }
+
+        function simulateStockMovements() {
+            if (confirm('🎲 Simuler des mouvements de stock aléatoires ?')) {
+                let changes = 0;
+                produits.forEach(p => {
+                    if (Math.random() > 0.6) {
+                        const movement = Math.floor(Math.random() * 20) - 10; // Entre -10 et +10
+                        p.stock = Math.max(0, p.stock + movement);
+                        changes++;
+                    }
+                });
+                updateStockModule();
+                updateInterface();
+                updateStockDebugMsg(`🎲 ${changes} stocks modifiés par simulation`);
+            }
+        }
+
+        function updateStockDebugMsg(message) {
+            const debug = document.getElementById('stockDebug');
+            if (debug) {
+                const timestamp = new Date().toLocaleTimeString();
+                debug.innerHTML = `[${timestamp}] ${message}<br>` + debug.innerHTML;
+            }
+        }
+
+        // 💹 MODULE MARGES
+        function updateMargesModule() {
+            updateMargesStats();
+            updateMargesAnalysis();
+            updateMargesTable();
+            updateMargesDebugMsg('💹 Module marges initialisé');
+        }
+
+        function updateMargesStats() {
+            let margeTotale = 0;
+            let marges = [];
+            let caTotal = 0;
+            
+            produits.forEach(p => {
+                const margeUnitaire = p.prixVente - p.prixAchat;
+                const margeStock = margeUnitaire * p.stock;
+                margeTotale += margeStock;
+                marges.push((margeUnitaire / p.prixVente) * 100);
+                caTotal += p.stock * p.prixVente;
+            });
+            
+            const margeMoyenne = marges.reduce((sum, m) => sum + m, 0) / marges.length;
+            const produitsRentables = produits.filter(p => {
+                const marge = ((p.prixVente - p.prixAchat) / p.prixVente) * 100;
+                return marge >= 20; // Seuil de rentabilité à 20%
+            });
+            
+            document.getElementById('margeTotale').textContent = formatMoney(margeTotale);
+            document.getElementById('margeMoyenne').textContent = margeMoyenne.toFixed(1) + '%';
+            document.getElementById('produitRentable').textContent = produitsRentables.length;
+            document.getElementById('caTotal').textContent = formatMoney(caTotal);
+        }
+
+        function updateMargesAnalysis() {
+            // Calculer marges et trier
+            const produitsAvecMarges = produits.map(p => {
+                const margeUnitaire = p.prixVente - p.prixAchat;
+                const margePercent = (margeUnitaire / p.prixVente) * 100;
+                const caPotentiel = p.stock * p.prixVente;
+                const margePotentielle = p.stock * margeUnitaire;
+                
+                return {
+                    ...p,
+                    margeUnitaire,
+                    margePercent,
+                    caPotentiel,
+                    margePotentielle
+                };
+            }).sort((a, b) => b.margePercent - a.margePercent);
+            
+            // Top 5 plus rentables
+            const topRentables = produitsAvecMarges.slice(0, 5);
+            document.getElementById('topRentables').innerHTML = topRentables.map((p, i) => `
+                <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #374151;">
+                    <div>
+                        <span style="color: #10b981; font-weight: 600;">${i + 1}.</span>
+                        <strong>${p.nom} ${p.format}</strong>
+                    </div>
+                    <div style="text-align: right;">
+                        <div style="font-weight: 600; color: #10b981;">${p.margePercent.toFixed(1)}%</div>
+                        <div style="font-size: 11px; color: #94a3b8;">${formatMoney(p.margeUnitaire)}</div>
+                    </div>
+                </div>
+            `).join('');
+            
+            // Top 5 moins rentables
+            const topMoinsRentables = produitsAvecMarges.slice(-5).reverse();
+            document.getElementById('topMoinsRentables').innerHTML = topMoinsRentables.map((p, i) => `
+                <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #374151;">
+                    <div>
+                        <span style="color: #ef4444; font-weight: 600;">${i + 1}.</span>
+                        <strong>${p.nom} ${p.format}</strong>
+                    </div>
+                    <div style="text-align: right;">
+                        <div style="font-weight: 600; color: #ef4444;">${p.margePercent.toFixed(1)}%</div>
+                        <div style="font-size: 11px; color: #94a3b8;">${formatMoney(p.margeUnitaire)}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateMargesTable() {
+            const tbody = document.getElementById('margesTableBody');
+            if (!tbody) return;
+            
+            const produitsAvecMarges = produits.map(p => {
+                const margeUnitaire = p.prixVente - p.prixAchat;
+                const margePercent = (margeUnitaire / p.prixVente) * 100;
+                const caPotentiel = p.stock * p.prixVente;
+                
+                let rentabilite = '';
+                let rentabiliteColor = '';
+                if (margePercent >= 40) {
+                    rentabilite = 'EXCELLENTE';
+                    rentabiliteColor = '#10b981';
+                } else if (margePercent >= 25) {
+                    rentabilite = 'BONNE';
+                    rentabiliteColor = '#3b82f6';
+                } else if (margePercent >= 15) {
+                    rentabilite = 'CORRECTE';
+                    rentabiliteColor = '#f59e0b';
+                } else {
+                    rentabilite = 'FAIBLE';
+                    rentabiliteColor = '#ef4444';
+                }
+                
+                return {
+                    ...p,
+                    margeUnitaire,
+                    margePercent,
+                    caPotentiel,
+                    rentabilite,
+                    rentabiliteColor
+                };
+            }).sort((a, b) => b.margePercent - a.margePercent);
+            
+            tbody.innerHTML = produitsAvecMarges.map(p => `
+                <tr style="border-bottom: 1px solid #1e3a5f;">
+                    <td style="padding: 12px;">
+                        <div style="font-weight: 600;">${p.nom}</div>
+                        <div style="font-size: 11px; color: #94a3b8;">${p.format} • ${p.categorie}</div>
+                    </td>
+                    <td style="padding: 12px; text-align: right;">${formatMoney(p.prixAchat)}</td>
+                    <td style="padding: 12px; text-align: right; color: #10b981; font-weight: 600;">${formatMoney(p.prixVente)}</td>
+                    <td style="padding: 12px; text-align: right; font-weight: 600;">${formatMoney(p.margeUnitaire)}</td>
+                    <td style="padding: 12px; text-align: center;">
+                        <span style="background: ${p.rentabiliteColor}20; color: ${p.rentabiliteColor}; padding: 4px 8px; border-radius: 12px; font-size: 11px; font-weight: 600;">
+                            ${p.margePercent.toFixed(1)}%
+                        </span>
+                    </td>
+                    <td style="padding: 12px; text-align: right;">${p.stock}</td>
+                    <td style="padding: 12px; text-align: right;"><strong>${formatMoney(p.caPotentiel)}</strong></td>
+                    <td style="padding: 12px; text-align: center;">
+                        <span style="color: ${p.rentabiliteColor}; font-weight: 600; font-size: 11px;">${p.rentabilite}</span>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function updateMargesDebugMsg(message) {
+            const debug = document.getElementById('margesDebug');
+            if (debug) {
+                const timestamp = new Date().toLocaleTimeString();
+                debug.innerHTML = `[${timestamp}] ${message}<br>` + debug.innerHTML;
+            }
+        }
+
+        // UTILITAIRES
+        function convertToCSVFormat(data) {
+            const headers = Object.keys(data[0]);
+            const csvContent = [
+                headers.join(','),
+                ...data.map(row => headers.map(h => `"${row[h]}"`).join(','))
+            ].join('\\n');
+            return csvContent;
+        }
+
+        function downloadCSVFile(content, filename) {
+            const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            if (link.download !== undefined) {
+                const url = URL.createObjectURL(blob);
+                link.setAttribute('href', url);
+                link.setAttribute('download', filename);
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
+        }
+        document.addEventListener('click', function(event) {
+            const panel = document.getElementById('notificationPanel');
+            const btn = event.target.closest('button');
+            
+            if (notificationPanelOpen && 
+                !panel.contains(event.target) && 
+                (!btn || !btn.onclick?.toString().includes('toggleNotifications'))) {
+                notificationPanelOpen = false;
+                panel.className = 'notification-panel';
+            }
+        });
+
+        // Initialisation (EXACTEMENT COMME LA VERSION QUI MARCHE)
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('🚀 KSP Business Pro - Version Notifications Corrigée');
+            updateDebug('🚀 Application démarrée');
+            
+            updateDebug(`👥 ${Object.keys(users).length} utilisateurs: ${Object.keys(users).join(', ')}`);
+            
+            // Initialiser Firebase
+            initFirebase();
+            
+            // Support Enter
+            document.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter' && document.getElementById('loginSection').style.display !== 'none') {
+                    login();
+                }
+            });
+            
+            updateDebug('✅ Prêt pour la connexion avec notifications');
+        });
+    </script>
+</body>
+</html>
